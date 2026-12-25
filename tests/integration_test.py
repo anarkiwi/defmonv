@@ -18,11 +18,12 @@ Requires Docker + an `asid-vice:latest` image and the defmon-driver package
 
     python3 tests/integration_test.py [path/to/defmonv.d64]
 """
+
 import sys
-import time
 from pathlib import Path
 
 from defmon_driver._smoke_support import smoke_session
+from vice_driver import StateTimeout, wait_for_state
 from vice_driver.binmon import CHECK_EXEC
 
 # Sites that write $DD01 (sta $DD01) after the patch.
@@ -36,6 +37,14 @@ def hits(bm, addr):
     return cp.checknum
 
 
+def hit_count(bm, checknum):
+    """The site's hit count once it has executed, zero if it never does."""
+    try:
+        return wait_for_state(bm, lambda: bm.checkpoint_get(checknum).hit_count, bool)
+    except StateTimeout:
+        return 0
+
+
 def main():
     d64 = Path(sys.argv[1] if len(sys.argv) > 1 else "defmonv.d64").resolve()
     failures = []
@@ -46,10 +55,8 @@ def main():
         stop_cp = hits(bm, STOP_SITE)
 
         d.play_from_start()  # F3
-        time.sleep(0.5)
-
-        clock_hits = bm.checkpoint_get(clock_cp).hit_count
-        start_hits = bm.checkpoint_get(start_cp).hit_count
+        clock_hits = hit_count(bm, clock_cp)
+        start_hits = hit_count(bm, start_cp)
         print(f"after play: MIDI Clock hits={clock_hits}, MIDI Start hits={start_hits}")
         if clock_hits == 0:
             failures.append("no MIDI Clock ($F8) emitted while playing")
@@ -57,8 +64,7 @@ def main():
             failures.append("no MIDI Start ($FA) on play from start")
 
         d.stop_playback()  # F7
-        time.sleep(0.3)
-        stop_hits = bm.checkpoint_get(stop_cp).hit_count
+        stop_hits = hit_count(bm, stop_cp)
         print(f"after stop: MIDI Stop hits={stop_hits}")
         if stop_hits == 0:
             failures.append("no MIDI Stop ($FC) after stop")

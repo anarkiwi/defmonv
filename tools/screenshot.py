@@ -10,8 +10,8 @@ vice_driver.display.write_png — no Pillow dependency.
 Requires Docker + asid-vice and defmon-driver / vice-driver on PYTHONPATH.
 Usage: python3 tools/screenshot.py [out.png] [defmonv.d64]
 """
+
 import sys
-import time
 from pathlib import Path
 
 from defmon_driver._smoke_support import smoke_session
@@ -23,7 +23,6 @@ def main():
     out = Path(sys.argv[1] if len(sys.argv) > 1 else "docs/defmonv-seqed.png")
     d64 = Path(sys.argv[2] if len(sys.argv) > 2 else "defmonv.d64").resolve()
     with smoke_session(d64, port=6502, prefix="shot-") as s:
-        time.sleep(1.0)  # let the seqED screen settle
         snap = parse_display_response(s.bm.display_get())
         palette = parse_palette_response(s.bm.palette_get())
         out.parent.mkdir(parents=True, exist_ok=True)
