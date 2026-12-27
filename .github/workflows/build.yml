@@ -31,3 +31,26 @@ jobs:
         with:
           name: defmonv-d64
           path: defmonv.d64
+
+  pysayme:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: requirements-dev.txt
+
+      - name: Install the drivers and pysayme
+        run: pip install -r requirements-dev.txt
+
+      - uses: actions/cache@v6
+        with:
+          path: ~/.cache/pysayme
+          key: pysayme-${{ runner.os }}-${{ hashFiles('pyproject.toml', 'requirements-dev.txt') }}
+          restore-keys: pysayme-${{ runner.os }}-
+
+      - name: Check for duplicated code
+        run: pysayme check --behaviour
